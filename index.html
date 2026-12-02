@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LexiMind Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased pb-24 lg:pb-0" x-data="app()" x-init="initApp()">
+
+    <!-- LOGIN MODAL -->
+    <div x-show="!isLoggedIn" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 mx-auto relative">
+            
+            <!-- Language Switcher on Login -->
+            <div class="flex justify-center gap-1.5 mb-5">
+                <button type="button" @click="setLang('kk')" :class="lang === 'kk' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">KZ</button>
+                <button type="button" @click="setLang('ru')" :class="lang === 'ru' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">RU</button>
+                <button type="button" @click="setLang('en')" :class="lang === 'en' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">EN</button>
+            </div>
+
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-bold text-2xl mx-auto shadow-lg shadow-indigo-200">L</div>
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-4 tracking-tight">LexiMind Firebase</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-1" x-text="t('loginSubtitle')"></p>
+            </div>
+
+            <form @submit.prevent="handleQuickLogin" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1" x-text="t('yourName')"></label>
+                    <input type="text" x-model="authForm.name" required :placeholder="t('namePlaceholder')" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 font-medium text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1" x-text="t('emailLabel')"></label>
+                    <input type="email" x-model="authForm.email" required placeholder="ernazar@gmail.com" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 font-medium text-sm">
+                </div>
+                <button type="submit" class="w-full py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-sm cursor-pointer text-sm" x-text="t('enterBtn')"></button>
+            </form>
+        </div>
+    </div>
+
+    <!-- EDIT MODAL -->
+    <div x-show="editingWord" x-cloak class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100" @click.away="editingWord = null">
+            <h3 class="text-lg font-bold text-slate-900 mb-4" x-text="t('editTitle')"></h3>
+            <template x-if="editingWord">
+                <form @submit.prevent="updateWord" class="space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">English</label>
+                        <input type="text" x-model="editingWord.english" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-emerald-600 uppercase mb-1" x-text="t('editMeaningLabel')"></label>
+                        <input type="text" x-model="editingWord.russian" required class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/30 text-sm font-bold text-emerald-800">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1" x-text="t('contextLabel')"></label>
+                        <textarea x-model="editingWord.example" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-amber-700 uppercase mb-1" x-text="t('ruleLabel')"></label>
+                        <textarea x-model="editingWord.rule" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
+                    </div>
+                    <div class="flex gap-2 pt-2">
+                        <button type="button" @click="editingWord = null" class="w-1/2 py-2.5 bg-slate-100 text-slate-600 font-semibold rounded-xl text-xs cursor-pointer" x-text="t('cancel')"></button>
+                        <button type="submit" class="w-1/2 py-2.5 bg-indigo-600 text-white font-semibold rounded-xl text-xs hover:bg-indigo-700 cursor-pointer" x-text="t('save')"></button>
+                    </div>
+                </form>
+            </template>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div x-show="toast.show" x-transition x-cloak class="fixed top-4 right-4 left-4 sm:left-auto bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl z-50 max-w-sm border border-slate-800">
+        <p class="text-xs sm:text-sm text-slate-200" x-text="toast.message"></p>
+    </div>
+
+    <template x-if="isLoggedIn">
+        <div class="flex flex-col min-h-screen">
+            
+            <!-- DESKTOP HEADER -->
+            <header class="bg-white border-b border-slate-100 sticky top-0 z-40 shadow-sm hidden lg:block">
+                <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="flex items-center justify-between h-16">
+                        <div class="flex items-center space-x-2 cursor-pointer" @click="currentTab = 'dictionary'">
+                            <div class="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-md shadow-indigo-200">L</div>
+                            <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">LexiMind</span>
+                        </div>
+                        
+                        <nav class="flex space-x-1 bg-slate-100 p-1 rounded-xl">
+                            <button @click="currentTab = 'dictionary'" :class="currentTab === 'dictionary' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navDict')"></button>
+                            <button @click="currentTab = 'learned'" :class="currentTab === 'learned' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navLearned')"></button>
+                            <button @click="currentTab = 'add'" :class="currentTab === 'add' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navAdd')"></button>
+                            <button @click="startMatchGame()" :class="currentTab === 'game-match' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navPairs')"></button>
+                            <button @click="startLettersGame()" :class="currentTab === 'game-letters' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navLetters')"></button>
+                            <button @click="startWriteQuizGame()" :class="currentTab === 'game-write' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navWrite')"></button>
+                            <button @click="startQuizGame()" :class="currentTab === 'game-quiz' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer" x-text="t('navQuiz')"></button>
+                        </nav>
+
+                        <div class="flex items-center space-x-3">
+                            <!-- Language Switcher -->
+                            <div class="flex bg-slate-100 p-0.5 rounded-lg">
+                                <button @click="setLang('kk')" :class="lang === 'kk' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">KZ</button>
+                                <button @click="setLang('ru')" :class="lang === 'ru' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">RU</button>
+                                <button @click="setLang('en')" :class="lang === 'en' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">EN</button>
+                            </div>
+                            <span class="text-xs font-semibold text-slate-700" x-text="userSession?.name"></span>
+                            <button @click="handleLogout" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer" x-text="t('logout')"></button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- MOBILE HEADER -->
+            <div class="lg:hidden bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-base">L</div>
+                    <span class="text-base font-bold text-slate-900">LexiMind</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <!-- Mobile Lang Switcher -->
+                    <div class="flex bg-slate-100 p-0.5 rounded-lg">
+                        <button @click="setLang('kk')" :class="lang === 'kk' ? 'bg-white text-indigo-600' : 'text-slate-500'" class="px-1.5 py-0.5 text-[10px] font-bold rounded">KZ</button>
+                        <button @click="setLang('ru')" :class="lang === 'ru' ? 'bg-white text-indigo-600' : 'text-slate-500'" class="px-1.5 py-0.5 text-[10px] font-bold rounded">RU</button>
+                        <button @click="setLang('en')" :class="lang === 'en' ? 'bg-white text-indigo-600' : 'text-slate-500'" class="px-1.5 py-0.5 text-[10px] font-bold rounded">EN</button>
+                    </div>
+                    <button @click="handleLogout" class="text-xs font-bold text-rose-600" x-text="t('logout')"></button>
+                </div>
+            </div>
+
+            <main class="flex-grow max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full">
+                
+                <!-- DICTIONARY -->
+                <div x-show="currentTab === 'dictionary'" x-transition x-cloak>
+                    <div class="flex flex-row items-center justify-between mb-6 gap-4">
+                        <div>
+                            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight" x-text="t('activeQueue')"></h1>
+                            <p class="text-xs sm:text-sm text-slate-500 mt-0.5" x-text="`${t('targetWords')}: ${getActiveWords().length}`"></p>
+                        </div>
+                        <button @click="currentTab = 'add'" class="px-3 py-2 sm:px-4 sm:py-2.5 bg-indigo-600 text-white font-medium text-xs sm:text-sm rounded-xl hover:bg-indigo-700 transition-all shadow-sm cursor-pointer" x-text="t('navAdd')"></button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-show="getActiveWords().length > 0">
+                        <template x-for="word in getActiveWords()" :key="word.id">
+                            <div class="bg-white rounded-2xl border border-slate-100 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative group">
+                                <div class="absolute top-4 right-4 flex space-x-1 z-10">
+                                    <button @click="openEditModal(word)" :title="t('editTitle')" class="text-slate-400 hover:text-indigo-600 p-1.5 bg-slate-50 rounded-lg hover:bg-indigo-50 cursor-pointer">✏️</button>
+                                    <button @click="toggleLearned(word.id, true)" :title="t('markLearned')" class="text-slate-400 hover:text-emerald-600 p-1.5 bg-slate-50 rounded-lg hover:bg-emerald-50 cursor-pointer">✅</button>
+                                    <button @click="deleteWord(word.id)" :title="t('deleteBtn')" class="text-slate-400 hover:text-rose-500 p-1.5 bg-slate-50 rounded-lg hover:bg-rose-50 cursor-pointer">🗑️</button>
+                                </div>
+                                <div>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-indigo-50 text-indigo-700 mb-1.5">English</span>
+                                    <h2 class="text-lg sm:text-xl font-bold text-slate-900 pr-24" x-text="word.english"></h2>
+                                    <p class="text-sm sm:text-base text-emerald-600 font-bold mt-0.5" x-text="word.russian"></p>
+                                    
+                                    <div class="mt-3 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider" x-text="t('contextLabel') + ':'"></p>
+                                        <p class="text-xs sm:text-sm text-slate-600 mt-0.5 italic" x-text="word.example"></p>
+                                    </div>
+                                    <div class="mt-2 bg-amber-50/50 rounded-xl p-3 border border-amber-100/50">
+                                        <p class="text-[9px] font-bold text-amber-700 uppercase tracking-wider" x-text="t('ruleLabel') + ':'"></p>
+                                        <p class="text-[11px] sm:text-xs text-slate-700 mt-0.5 whitespace-pre-line" x-text="word.rule"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div x-show="getActiveWords().length === 0" class="text-center py-12 text-slate-400 text-sm" x-text="t('emptyQueue')"></div>
+                </div>
+
+                <!-- LEARNED -->
+                <div x-show="currentTab === 'learned'" x-transition x-cloak>
+                    <div class="mb-6"><h1 class="text-xl sm:text-2xl font-bold text-slate-900" x-text="t('masteredArchive')"></h1></div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-show="getLearnedWords().length > 0">
+                        <template x-for="word in getLearnedWords()" :key="word.id">
+                            <div class="bg-emerald-50/30 rounded-2xl border border-emerald-100 p-4 sm:p-5 flex flex-col justify-between relative">
+                                <button @click="toggleLearned(word.id, false)" class="absolute top-4 right-4 text-emerald-600 hover:text-rose-500 p-1 bg-white rounded-lg shadow-sm cursor-pointer">↩️</button>
+                                <div>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-100 text-emerald-800 mb-1.5" x-text="t('masteredBadge')"></span>
+                                    <h2 class="text-lg sm:text-xl font-bold text-slate-900" x-text="word.english"></h2>
+                                    <p class="text-sm sm:text-base text-slate-600 font-medium mt-0.5" x-text="word.russian"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div x-show="getLearnedWords().length === 0" class="text-center py-12 text-slate-400 text-sm" x-text="t('emptyLearned')"></div>
+                </div>
+
+                <!-- ADD WORD -->
+                <div x-show="currentTab === 'add'" x-transition x-cloak class="max-w-xl mx-auto">
+                    <div class="bg-white rounded-2xl border border-slate-100 p-5 sm:p-6 shadow-sm">
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-4" x-text="t('addCloudTitle')"></h2>
+                        <form @submit.prevent="saveWord" class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1" x-text="t('engInputLabel')"></label>
+                                <input type="text" x-model="newWord.english" required placeholder="e.g. figure out" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 text-base">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase mb-1" x-text="t('customMeaningLabel')"></label>
+                                <input type="text" x-model="newWord.customMeaning" :placeholder="t('customMeaningPlaceholder')" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 text-sm">
+                            </div>
+                            <button type="submit" :disabled="isLoading" class="w-full py-3 bg-indigo-600 text-white font-medium rounded-xl hover:bg-indigo-700 cursor-pointer disabled:opacity-50">
+                                <span x-text="isLoading ? t('saving') : t('save')"></span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- GAME: PAIRS -->
+                <div x-show="currentTab === 'game-match'" x-transition x-cloak class="max-w-xl mx-auto">
+                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
+                        <div class="grid grid-cols-2 gap-4 mt-2">
+                            <div class="space-y-2">
+                                <p class="text-xs font-bold text-slate-400 uppercase text-center">English</p>
+                                <template x-for="item in gameMatch.englishWords" :key="'en-'+item.id">
+                                    <button @click="selectMatchItem(item, 'en')" x-show="!item.matched"
+                                            :class="gameMatch.selectedEn && gameMatch.selectedEn.id === item.id ? 'bg-indigo-600 text-white' : 'bg-indigo-50/50 text-indigo-900'"
+                                            class="w-full p-3 border font-bold text-center rounded-xl text-xs sm:text-sm cursor-pointer min-h-[44px]" x-text="item.text"></button>
+                                </template>
+                            </div>
+                            <div class="space-y-2">
+                                <p class="text-xs font-bold text-slate-400 uppercase text-center" x-text="t('meaningCol')"></p>
+                                <template x-for="item in gameMatch.russianWords" :key="'ru-'+item.id">
+                                    <button @click="selectMatchItem(item, 'ru')" x-show="!item.matched"
+                                            :class="gameMatch.selectedRu && gameMatch.selectedRu.id === item.id ? 'bg-violet-600 text-white' : 'bg-slate-50 text-slate-800'"
+                                            class="w-full p-3 border font-semibold text-center rounded-xl text-xs sm:text-sm cursor-pointer min-h-[44px]" x-text="item.text"></button>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="mt-6 text-center">
+                            <p x-show="gameMatch.isWin" class="text-emerald-600 font-bold text-lg mb-3" x-text="t('greatJob')"></p>
+                            <button @click="startMatchGame()" class="px-8 py-3 bg-slate-950 text-white text-xs font-bold rounded-xl cursor-pointer" x-text="t('nextRound')"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GAME: LETTERS -->
+                <div x-show="currentTab === 'game-letters'" x-transition x-cloak class="max-w-xl mx-auto">
+                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 text-center shadow-sm">
+                        <template x-if="gameLetters.activeWord">
+                            <div>
+                                <h2 class="text-xl font-bold text-emerald-600" x-text="gameLetters.activeWord.russian"></h2>
+                                <div class="my-4 flex justify-center gap-2 flex-wrap min-h-[50px] border-b pb-4">
+                                    <template x-for="(letter, idx) in gameLetters.constructed">
+                                        <button @click="removeLetterFromAnswer(idx)" class="w-9 h-9 bg-indigo-600 text-white font-bold rounded-xl cursor-pointer" x-text="letter"></button>
+                                    </template>
+                                </div>
+                                <div class="flex justify-center gap-2 flex-wrap my-4">
+                                    <template x-for="(item, idx) in gameLetters.pool">
+                                        <button @click="addLetterToAnswer(item, idx)" x-show="!item.used" class="w-9 h-9 bg-slate-100 text-slate-800 font-bold rounded-xl border cursor-pointer" x-text="item.char"></button>
+                                    </template>
+                                </div>
+                                <p x-show="gameLetters.success" class="text-emerald-600 font-bold my-2" x-text="t('greatJob')"></p>
+                                <button x-show="gameLetters.success" @click="startLettersGame()" class="w-full py-3 bg-slate-900 text-white font-semibold rounded-xl text-sm cursor-pointer" x-text="t('nextWord')"></button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- GAME: WRITE -->
+                <div x-show="currentTab === 'game-write'" x-transition x-cloak class="max-w-xl mx-auto">
+                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
+                        <template x-if="gameWrite.activeWord">
+                            <form @submit.prevent="checkWriteAnswer" class="space-y-4">
+                                <div class="bg-slate-50 rounded-2xl p-4 text-center">
+                                    <p class="text-lg text-indigo-600 font-bold" x-text="gameWrite.activeWord.russian"></p>
+                                    <p class="text-xs text-slate-500 mt-2 italic" x-text="t('contextLabel') + ': ' + getHiddenExample(gameWrite.activeWord)"></p>
+                                </div>
+                                <input type="text" x-model="gameWrite.userAnswer" :disabled="gameWrite.status !== 'pending'" :placeholder="t('typeEnglish')" class="w-full px-4 py-3 rounded-xl border text-center font-bold uppercase">
+                                <div class="text-center font-bold" x-show="gameWrite.status !== 'pending'">
+                                    <p x-show="gameWrite.status === 'success'" class="text-emerald-600" x-text="t('greatJob')"></p>
+                                    <p x-show="gameWrite.status === 'error'" class="text-rose-600">❌ <span x-text="t('correctAns')"></span>: <span x-text="gameWrite.activeWord.english.toUpperCase()"></span></p>
+                                </div>
+                                <button type="submit" x-show="gameWrite.status === 'pending'" class="w-full py-3 bg-indigo-600 text-white rounded-xl text-sm cursor-pointer" x-text="t('verifyBtn')"></button>
+                                <button type="button" x-show="gameWrite.status !== 'pending'" @click="startWriteQuizGame()" class="w-full py-3 bg-slate-900 text-white rounded-xl text-sm cursor-pointer" x-text="t('nextWord')"></button>
+                            </form>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- GAME: QUIZ -->
+                <div x-show="currentTab === 'game-quiz'" x-transition x-cloak class="max-w-xl mx-auto">
+                    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
+                        <template x-if="gameQuiz.activeWord">
+                            <div class="space-y-4">
+                                <div class="bg-slate-50 rounded-2xl p-4 text-center">
+                                    <p class="text-lg text-indigo-600 font-bold" x-text="gameQuiz.activeWord.russian"></p>
+                                </div>
+                                <div class="grid grid-cols-1 gap-2">
+                                    <template x-for="option in gameQuiz.options">
+                                        <button @click="selectQuizOption(option)" :disabled="gameQuiz.status !== 'pending'" :class="getOptionClass(option)" class="w-full px-4 py-3 border rounded-xl text-left text-sm font-semibold cursor-pointer" x-text="option"></button>
+                                    </template>
+                                </div>
+                                <button x-show="gameQuiz.status !== 'pending'" @click="startQuizGame()" class="w-full py-3 bg-slate-900 text-white rounded-xl text-sm cursor-pointer" x-text="t('nextWord')"></button>
+                            </div>
+                        </template>
+                        <template x-if="!gameQuiz.activeWord">
+                            <div class="text-center py-6 text-slate-500 text-sm" x-text="t('needLearnedWords')"></div>
+                        </template>
+                    </div>
+                </div>
+            </main>
+
+            <!-- MOBILE BOTTOM NAV -->
+            <div class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-1 py-2 flex justify-around items-center z-40">
+                <button @click="currentTab = 'dictionary'" :class="currentTab === 'dictionary' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">📚</span><span class="text-[9px]" x-text="t('navDict')"></span></button>
+                <button @click="currentTab = 'learned'" :class="currentTab === 'learned' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">✅</span><span class="text-[9px]" x-text="t('navLearned')"></span></button>
+                <button @click="currentTab = 'add'" :class="currentTab === 'add' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">➕</span><span class="text-[9px]" x-text="t('mobAdd')"></span></button>
+                <button @click="startMatchGame()" :class="currentTab === 'game-match' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">🔀</span><span class="text-[9px]" x-text="t('navPairs')"></span></button>
+                <button @click="startLettersGame()" :class="currentTab === 'game-letters' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">🔤</span><span class="text-[9px]" x-text="t('navLetters')"></span></button>
+                <button @click="startWriteQuizGame()" :class="currentTab === 'game-write' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">✍️</span><span class="text-[9px]" x-text="t('mobWrite')"></span></button>
+                <button @click="startQuizGame()" :class="currentTab === 'game-quiz' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center w-12"><span class="text-xl">🧠</span><span class="text-[9px]" x-text="t('mobQuiz')"></span></button>
+            </div>
+        </div>
+    </template>
+
+    <!-- FIREBASE SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { 
+            getFirestore, collection, addDoc, updateDoc, deleteDoc, 
+            doc, query, where, onSnapshot 
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // ⚠️ ОСЫ ЖЕРГЕ ӨЗ FIREBASE CONFIG-ІҢДІ ҚОЙ:
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const fbApp = initializeApp(firebaseConfig);
+        const db = getFirestore(fbApp);
+
+        window.fbStore = {
+            listenWords(email, callback) {
+                const q = query(collection(db, "words"), where("user_email", "==", email));
+                return onSnapshot(q, (snapshot) => {
+                    const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    callback(list);
+                });
+            },
+            async addWord(data) { await addDoc(collection(db, "words"), data); },
+            async updateWord(id, data) { await updateDoc(doc(db, "words", id), data); },
+            async deleteWord(id) { await deleteDoc(doc(db, "words", id)); }
+        };
+    </script>
+
+    <script>
+        const TRANSLATIONS = {
+            kk: {
+                loginSubtitle: 'Сөздік қорыңды бұлтта сақтау үшін кір',
+                yourName: 'АТЫҢ',
+                namePlaceholder: 'Ерназар',
+                emailLabel: 'EMAIL (СИНХРОНДАУ КІЛТІ)',
+                enterBtn: 'Кіру',
+                logout: 'Шығу',
+                navDict: 'Сөздік',
+                navLearned: 'Жатталған',
+                navAdd: '+ Сөз қосу',
+                mobAdd: 'Қосу',
+                navPairs: 'Жұптар',
+                navLetters: 'Әріптер',
+                navWrite: 'Жазу',
+                mobWrite: 'Жазу',
+                navQuiz: 'Тест',
+                mobQuiz: 'Тест',
+                activeQueue: 'Белсенді сөздер',
+                targetWords: 'Барлық сөздер',
+                emptyQueue: 'Әзірге сөздер жоқ. Жаңа сөз қос!',
+                masteredArchive: 'Жатталған сөздер',
+                masteredBadge: 'Жатталды ✓',
+                emptyLearned: 'Мұрағат бос. Жатталған сөздерді осында өткізіңіз.',
+                addCloudTitle: 'Бұлттық сөздікке қосу',
+                engInputLabel: 'Ағылшынша сөз немесе тіркес',
+                customMeaningLabel: 'Өз мағынаң (Бос қалдырсаң авто-аударады)',
+                customMeaningPlaceholder: 'Мысалы: түсіну, шешу',
+                saving: 'Сақталуда...',
+                save: 'Сақтау',
+                cancel: 'Болдырмау',
+                editTitle: 'Сөз мағынасын өзгерту',
+                editMeaningLabel: 'Мағынасы (Қолмен түзет)',
+                contextLabel: 'Контекст',
+                ruleLabel: 'Ереже / Мағынасы',
+                markLearned: 'Жатталды деп белгілеу',
+                deleteBtn: 'Өшіру',
+                meaningCol: 'Мағынасы',
+                greatJob: '🎉 Тамаша!',
+                nextRound: 'Келесі раунд →',
+                nextWord: 'Келесі сөз →',
+                typeEnglish: 'Ағылшынша аудармасын жаз...',
+                correctAns: 'Дұрыс жауабы',
+                verifyBtn: 'Тексеру',
+                needLearnedWords: 'Тест ойнау үшін «Жатталған» бөлімінде кемінде 2 сөз болуы керек.',
+                toastUpdated: '✅ Сөз жаңартылды!',
+                toastSaved: '🔥 Firebase-ке сақталды!'
+            },
+            ru: {
+                loginSubtitle: 'Войдите, чтобы сохранять слова в облаке',
+                yourName: 'ВАШЕ ИМЯ',
+                namePlaceholder: 'Ерназар',
+                emailLabel: 'EMAIL (КЛЮЧ СИНХРОНИЗАЦИИ)',
+                enterBtn: 'Войти',
+                logout: 'Выйти',
+                navDict: 'Словарь',
+                navLearned: 'Изучено',
+                navAdd: '+ Добавить',
+                mobAdd: 'Добавить',
+                navPairs: 'Пары',
+                navLetters: 'Буквы',
+                navWrite: 'Письмо',
+                mobWrite: 'Письмо',
+                navQuiz: 'Квиз',
+                mobQuiz: 'Квиз',
+                activeQueue: 'Активный список',
+                targetWords: 'Всего слов',
+                emptyQueue: 'Слов пока нет. Добавьте первое слово!',
+                masteredArchive: 'Изученный архив',
+                masteredBadge: 'Выучено ✓',
+                emptyLearned: 'Архив пуст. Отмечайте выученные слова галочкой.',
+                addCloudTitle: 'Добавить в облачный словарь',
+                engInputLabel: 'Английское слово или фраза',
+                customMeaningLabel: 'Свой перевод (если пусто — автоперевод)',
+                customMeaningPlaceholder: 'Например: разобраться, решить',
+                saving: 'Сохранение...',
+                save: 'Сохранить',
+                cancel: 'Отмена',
+                editTitle: 'Редактировать перевод',
+                editMeaningLabel: 'Значение (исправить вручную)',
+                contextLabel: 'Контекст',
+                ruleLabel: 'Правило / Пояснение',
+                markLearned: 'Отметить как изученное',
+                deleteBtn: 'Удалить',
+                meaningCol: 'Перевод',
+                greatJob: '🎉 Отлично!',
+                nextRound: 'Следующий раунд →',
+                nextWord: 'Следующее слово →',
+                typeEnglish: 'Введите слово на английском...',
+                correctAns: 'Правильный ответ',
+                verifyBtn: 'Проверить',
+                needLearnedWords: 'Для квиза нужно минимум 2 слова в разделе «Изучено».',
+                toastUpdated: '✅ Слово обновлено!',
+                toastSaved: '🔥 Сохранено в Firebase!'
+            },
+            en: {
+                loginSubtitle: 'Sign in to sync your vocabulary in the cloud',
+                yourName: 'YOUR NAME',
+                namePlaceholder: 'Ernazar',
+                emailLabel: 'EMAIL (SYNC KEY)',
+                enterBtn: 'Sign In',
+                logout: 'Logout',
+                navDict: 'Dictionary',
+                navLearned: 'Learned',
+                navAdd: '+ Add Word',
+                mobAdd: 'Add',
+                navPairs: 'Pairs',
+                navLetters: 'Letters',
+                navWrite: 'Write',
+                mobWrite: 'Write',
+                navQuiz: 'Quiz',
+                mobQuiz: 'Quiz',
+                activeQueue: 'Active Queue',
+                targetWords: 'Target words',
+                emptyQueue: 'No active words yet. Add some words to start!',
+                masteredArchive: 'Mastered Archive',
+                masteredBadge: 'Mastered ✓',
+                emptyLearned: 'Archive is empty. Mark learned words from your queue.',
+                addCloudTitle: 'Add to Cloud Vocabulary',
+                engInputLabel: 'English Word or Phrase',
+                customMeaningLabel: 'Custom Meaning (leave empty for auto-translate)',
+                customMeaningPlaceholder: 'e.g. understand, solve',
+                saving: 'Saving...',
+                save: 'Save Word',
+                cancel: 'Cancel',
+                editTitle: 'Edit Word Meaning',
+                editMeaningLabel: 'Meaning (Edit manually)',
+                contextLabel: 'Context',
+                ruleLabel: 'Rule / Note',
+                markLearned: 'Mark as Learned',
+                deleteBtn: 'Delete',
+                meaningCol: 'Meaning',
+                greatJob: '🎉 Great job!',
+                nextRound: 'Next Round →',
+                nextWord: 'Next Word →',
+                typeEnglish: 'Type English translation...',
+                correctAns: 'Correct answer',
+                verifyBtn: 'Verify',
+                needLearnedWords: 'You need at least 2 words in Learned Archive to play.',
+                toastUpdated: '✅ Word updated!',
+                toastSaved: '🔥 Saved to Firebase!'
+            }
+        };
+
+        function app() {
+            return {
+                lang: localStorage.getItem('lm_lang') || 'kk',
+                currentTab: 'dictionary',
+                words: [],
+                newWord: { english: '', customMeaning: '' },
+                editingWord: null,
+                isLoading: false,
+                isLoggedIn: false,
+                authForm: { name: '', email: '' },
+                userSession: null,
+                toast: { show: false, message: '' },
+                unsubscribe: null,
+                
+                gameQuiz: { activeWord: null, options: [], selected: null, status: 'pending' },
+                gameMatch: { englishWords: [], russianWords: [], selectedEn: null, selectedRu: null, isWin: false },
+                gameLetters: { activeWord: null, pool: [], constructed: [], success: false },
+                gameWrite: { activeWord: null, userAnswer: '', status: 'pending' },
+
+                t(key) {
+                    return TRANSLATIONS[this.lang]?.[key] || TRANSLATIONS['kk'][key] || key;
+                },
+
+                setLang(newLang) {
+                    this.lang = newLang;
+                    localStorage.setItem('lm_lang', newLang);
+                },
+
+                initApp() {
+                    const saved = localStorage.getItem('lm_fb_user');
+                    if (saved) {
+                        this.userSession = JSON.parse(saved);
+                        this.isLoggedIn = true;
+                        setTimeout(() => this.subscribeWords(), 300);
+                    }
+                },
+
+                subscribeWords() {
+                    if (!this.userSession || !window.fbStore) return;
+                    if (this.unsubscribe) this.unsubscribe();
+                    this.unsubscribe = window.fbStore.listenWords(this.userSession.email, (list) => {
+                        this.words = list;
+                    });
+                },
+
+                triggerToast(msg) {
+                    this.toast.message = msg; this.toast.show = true;
+                    setTimeout(() => { this.toast.show = false; }, 4000);
+                },
+
+                handleQuickLogin() {
+                    const user = { name: this.authForm.name.trim(), email: this.authForm.email.toLowerCase().trim() };
+                    this.userSession = user;
+                    localStorage.setItem('lm_fb_user', JSON.stringify(user));
+                    this.isLoggedIn = true;
+                    this.subscribeWords();
+                },
+
+                handleLogout() {
+                    if (this.unsubscribe) this.unsubscribe();
+                    localStorage.removeItem('lm_fb_user');
+                    this.isLoggedIn = false;
+                },
+
+                getActiveWords() { return this.words.filter(w => !w.learned); },
+                getLearnedWords() { return this.words.filter(w => w.learned); },
+
+                openEditModal(word) { this.editingWord = { ...word }; },
+
+                async updateWord() {
+                    if (!this.editingWord) return;
+                    await window.fbStore.updateWord(this.editingWord.id, {
+                        english: this.editingWord.english.trim(),
+                        russian: this.editingWord.russian.trim(),
+                        example: this.editingWord.example,
+                        rule: this.editingWord.rule
+                    });
+                    this.editingWord = null;
+                    this.triggerToast(this.t('toastUpdated'));
+                },
+
+                async toggleLearned(id, status) {
+                    await window.fbStore.updateWord(id, { learned: status });
+                },
+
+                async saveWord() {
+                    const cleanEnglish = this.newWord.english.trim();
+                    if (!cleanEnglish) return;
+                    this.isLoading = true;
+                    let translated = this.newWord.customMeaning.trim();
+                    
+                    // Қай тіл таңдалса, сол тілге авто-аудару (en болса ru-ға аударады)
+                    const targetLang = this.lang === 'kk' ? 'kk' : 'ru';
+                    
+                    try {
+                        if (!translated) {
+                            const tRes = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${targetLang}&dt=t&q=${encodeURIComponent(cleanEnglish)}`);
+                            const tData = await tRes.json();
+                            translated = tData?.[0]?.[0]?.[0] || 'Translation';
+                        }
+                    } catch (e) { translated = translated || 'Error'; }
+
+                    await window.fbStore.addWord({
+                        user_email: this.userSession.email,
+                        english: cleanEnglish,
+                        russian: translated,
+                        example: `Can you use "${cleanEnglish}" in a sentence?`,
+                        rule: `${translated} (✏️)`,
+                        learned: false,
+                        createdAt: Date.now()
+                    });
+
+                    this.newWord.english = '';
+                    this.newWord.customMeaning = '';
+                    this.currentTab = 'dictionary';
+                    this.isLoading = false;
+                    this.triggerToast(this.t('toastSaved'));
+                },
+
+                async deleteWord(id) { await window.fbStore.deleteWord(id); },
+
+                getHiddenExample(word) { return word ? word.example.replace(new RegExp(word.english, 'gi'), '___') : ''; },
+
+                startLettersGame() {
+                    this.currentTab = 'game-letters'; const list = this.getActiveWords();
+                    if(list.length === 0) return;
+                    const word = list[Math.floor(Math.random() * list.length)];
+                    this.gameLetters.activeWord = word; this.gameLetters.constructed = []; this.gameLetters.success = false;
+                    const chars = word.english.toUpperCase().replace(/\s+/g, '').split('');
+                    this.gameLetters.pool = chars.map((c, i) => ({ char: c, used: false, originalIndex: i })).sort(() => Math.random() - 0.5);
+                },
+                addLetterToAnswer(item, idx) {
+                    if (this.gameLetters.success) return; this.gameLetters.pool[idx].used = true; this.gameLetters.constructed.push(item.char);
+                    if (this.gameLetters.constructed.join('') === this.gameLetters.activeWord.english.toUpperCase().replace(/\s+/g, '')) this.gameLetters.success = true;
+                },
+                removeLetterFromAnswer(idx) {
+                    if (this.gameLetters.success) return; const removed = this.gameLetters.constructed.splice(idx, 1)[0];
+                    const found = this.gameLetters.pool.find(p => p.char === removed && p.used); if (found) found.used = false;
+                },
+                startWriteQuizGame() {
+                    this.currentTab = 'game-write'; const list = this.getActiveWords();
+                    if(list.length === 0) return;
+                    this.gameWrite.activeWord = list[Math.floor(Math.random() * list.length)];
+                    this.gameWrite.userAnswer = ''; this.gameWrite.status = 'pending';
+                },
+                checkWriteAnswer() {
+                    this.gameWrite.status = (this.gameWrite.userAnswer.trim().toLowerCase() === this.gameWrite.activeWord.english.trim().toLowerCase()) ? 'success' : 'error';
+                },
+                startQuizGame() {
+                    this.currentTab = 'game-quiz'; const learnedList = this.getLearnedWords();
+                    if (learnedList.length < 2) { this.gameQuiz.activeWord = null; return; }
+                    const rW = learnedList[Math.floor(Math.random() * learnedList.length)];
+                    this.gameQuiz.activeWord = rW; this.gameQuiz.status = 'pending'; this.gameQuiz.selected = null;
+                    let opts = [rW.english]; let wrong = learnedList.filter(w => w.english !== rW.english).map(w => w.english).sort(() => Math.random() - 0.5);
+                    for (let i = 0; i < Math.min(3, wrong.length); i++) opts.push(wrong[i]);
+                    this.gameQuiz.options = opts.sort(() => Math.random() - 0.5);
+                },
+                selectQuizOption(opt) { if (this.gameQuiz.status !== 'pending') return; this.gameQuiz.selected = opt; this.gameQuiz.status = (opt === this.gameQuiz.activeWord.english) ? 'success' : 'error'; },
+                getOptionClass(opt) {
+                    if (this.gameQuiz.status === 'pending') return 'border-slate-200 bg-white';
+                    if (opt === this.gameQuiz.activeWord.english) return 'bg-emerald-50 border-emerald-500';
+                    if (this.gameQuiz.selected === opt) return 'bg-rose-50 border-rose-500';
+                    return 'bg-slate-50 text-slate-400';
+                },
+                startMatchGame() {
+                    this.currentTab = 'game-match'; this.gameMatch.isWin = false; this.gameMatch.selectedEn = null; this.gameMatch.selectedRu = null;
+                    const allActive = this.getActiveWords();
+                    if(allActive.length < 2) { this.currentTab = 'dictionary'; return; }
+                    const selectedBatch = [...allActive].sort(() => Math.random() - 0.5).slice(0, 6);
+                    this.gameMatch.englishWords = selectedBatch.map(w => ({ id: w.id, text: w.english, matched: false })).sort(() => Math.random() - 0.5);
+                    this.gameMatch.russianWords = selectedBatch.map(w => ({ id: w.id, text: w.russian, matched: false })).sort(() => Math.random() - 0.5);
+                },
+                selectMatchItem(item, type) {
+                    if (type === 'en') this.gameMatch.selectedEn = item;
+                    else if (type === 'ru') this.gameMatch.selectedRu = item;
+                    if (this.gameMatch.selectedEn && this.gameMatch.selectedRu) {
+                        if (this.gameMatch.selectedEn.id === this.gameMatch.selectedRu.id) {
+                            this.gameMatch.selectedEn.matched = true; this.gameMatch.selectedRu.matched = true;
+                        }
+                        this.gameMatch.selectedEn = null; this.gameMatch.selectedRu = null;
+                        if (this.gameMatch.englishWords.every(w => w.matched)) this.gameMatch.isWin = true;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>

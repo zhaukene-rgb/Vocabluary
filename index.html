@@ -103,7 +103,6 @@
                         </nav>
 
                         <div class="flex items-center space-x-3">
-                            <!-- Language Switcher -->
                             <div class="flex bg-slate-100 p-0.5 rounded-lg">
                                 <button @click="setLang('kk')" :class="lang === 'kk' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">KZ</button>
                                 <button @click="setLang('ru')" :class="lang === 'ru' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">RU</button>
@@ -123,7 +122,6 @@
                     <span class="text-base font-bold text-slate-900">LexiMind</span>
                 </div>
                 <div class="flex items-center space-x-2">
-                    <!-- Mobile Lang Switcher -->
                     <div class="flex bg-slate-100 p-0.5 rounded-lg">
                         <button @click="setLang('kk')" :class="lang === 'kk' ? 'bg-white text-indigo-600' : 'text-slate-500'" class="px-1.5 py-0.5 text-[10px] font-bold rounded">KZ</button>
                         <button @click="setLang('ru')" :class="lang === 'ru' ? 'bg-white text-indigo-600' : 'text-slate-500'" class="px-1.5 py-0.5 text-[10px] font-bold rounded">RU</button>
@@ -319,7 +317,7 @@
         </div>
     </template>
 
-    <!-- FIREBASE SDK -->
+    <!-- FIREBASE SDK (Сенің кілттерің енгізілген) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { 
@@ -327,14 +325,14 @@
             doc, query, where, onSnapshot 
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // ⚠️ ОСЫ ЖЕРГЕ ӨЗ FIREBASE CONFIG-ІҢДІ ҚОЙ:
         const firebaseConfig = {
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.appspot.com",
-            messagingSenderId: "YOUR_SENDER_ID",
-            appId: "YOUR_APP_ID"
+            apiKey: "AIzaSyCkyYlOYAvOk3xTjVWnDouIwPGO8xJKmhc",
+            authDomain: "vocabluary-18c1d.firebaseapp.com",
+            projectId: "vocabluary-18c1d",
+            storageBucket: "vocabluary-18c1d.firebasestorage.app",
+            messagingSenderId: "556200025361",
+            appId: "1:556200025361:web:ca786fd0da247dfbcac0b0",
+            measurementId: "G-JXR220W7PM"
         };
 
         const fbApp = initializeApp(firebaseConfig);
@@ -590,8 +588,6 @@
                     if (!cleanEnglish) return;
                     this.isLoading = true;
                     let translated = this.newWord.customMeaning.trim();
-                    
-                    // Қай тіл таңдалса, сол тілге авто-аудару (en болса ru-ға аударады)
                     const targetLang = this.lang === 'kk' ? 'kk' : 'ru';
                     
                     try {

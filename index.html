@@ -13,34 +13,55 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased pb-24 lg:pb-0" x-data="app()" x-init="initApp()">
 
-    <!-- LOGIN MODAL -->
-    <div x-show="!isLoggedIn" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <!-- LOADING OVERLAY -->
+    <div x-show="authChecking" class="fixed inset-0 bg-slate-50 flex items-center justify-center z-50">
+        <div class="text-center">
+            <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-bold text-2xl mx-auto animate-pulse">L</div>
+            <p class="text-xs text-slate-500 mt-3 font-medium">Firebase синхрондалуда...</p>
+        </div>
+    </div>
+
+    <!-- REAL FIREBASE AUTH MODAL (Email + Password) -->
+    <div x-show="!authChecking && !isLoggedIn" x-cloak class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center p-4 z-50">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 mx-auto relative">
             
-            <!-- Language Switcher on Login -->
+            <!-- Language Switcher -->
             <div class="flex justify-center gap-1.5 mb-5">
-                <button type="button" @click="setLang('kk')" :class="lang === 'kk' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">KZ</button>
-                <button type="button" @click="setLang('ru')" :class="lang === 'ru' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">RU</button>
-                <button type="button" @click="setLang('en')" :class="lang === 'en' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer">EN</button>
+                <button type="button" @click="setLang('kk')" :class="lang === 'kk' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">KZ</button>
+                <button type="button" @click="setLang('ru')" :class="lang === 'ru' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">RU</button>
+                <button type="button" @click="setLang('en')" :class="lang === 'en' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer">EN</button>
             </div>
 
             <div class="text-center mb-6">
                 <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-bold text-2xl mx-auto shadow-lg shadow-indigo-200">L</div>
-                <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-4 tracking-tight">LexiMind Firebase</h2>
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-4 tracking-tight" x-text="isRegisterMode ? t('registerTitle') : t('loginTitle')"></h2>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1" x-text="t('loginSubtitle')"></p>
             </div>
 
-            <form @submit.prevent="handleQuickLogin" class="space-y-4">
-                <div>
+            <div x-show="authError" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium" x-text="authError"></div>
+
+            <form @submit.prevent="handleAuthSubmit" class="space-y-4">
+                <div x-show="isRegisterMode">
                     <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1" x-text="t('yourName')"></label>
-                    <input type="text" x-model="authForm.name" required :placeholder="t('namePlaceholder')" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 font-medium text-sm">
+                    <input type="text" x-model="authForm.name" :required="isRegisterMode" :placeholder="t('namePlaceholder')" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 font-medium text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1" x-text="t('emailLabel')"></label>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Email</label>
                     <input type="email" x-model="authForm.email" required placeholder="ernazar@gmail.com" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 font-medium text-sm">
                 </div>
-                <button type="submit" class="w-full py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-sm cursor-pointer text-sm" x-text="t('enterBtn')"></button>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1" x-text="t('passwordLabel')"></label>
+                    <input type="password" x-model="authForm.password" required minlength="6" placeholder="••••••" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-500 font-medium text-sm">
+                </div>
+                <button type="submit" :disabled="isLoading" class="w-full py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-sm cursor-pointer text-sm disabled:opacity-50">
+                    <span x-text="isLoading ? '...' : (isRegisterMode ? t('registerBtn') : t('enterBtn'))"></span>
+                </button>
             </form>
+
+            <p class="text-center text-xs text-slate-500 mt-5">
+                <span x-text="isRegisterMode ? t('haveAccount') : t('noAccount')"></span>
+                <button type="button" @click="isRegisterMode = !isRegisterMode; authError = ''" class="text-indigo-600 font-bold hover:underline ml-1 cursor-pointer" x-text="isRegisterMode ? t('enterBtn') : t('registerBtn')"></button>
+            </p>
         </div>
     </div>
 
@@ -108,7 +129,7 @@
                                 <button @click="setLang('ru')" :class="lang === 'ru' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">RU</button>
                                 <button @click="setLang('en')" :class="lang === 'en' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'" class="px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer">EN</button>
                             </div>
-                            <span class="text-xs font-semibold text-slate-700" x-text="userSession?.name"></span>
+                            <span class="text-xs font-semibold text-slate-700 max-w-[120px] truncate" x-text="userSession?.email"></span>
                             <button @click="handleLogout" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer" x-text="t('logout')"></button>
                         </div>
                     </div>
@@ -119,7 +140,7 @@
             <div class="lg:hidden bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between sticky top-0 z-40 shadow-sm">
                 <div class="flex items-center space-x-2">
                     <div class="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-base">L</div>
-                    <span class="text-base font-bold text-slate-900">LexiMind</span>
+                    <span class="text-sm font-bold text-slate-900 truncate max-w-[110px]" x-text="userSession?.email"></span>
                 </div>
                 <div class="flex items-center space-x-2">
                     <div class="flex bg-slate-100 p-0.5 rounded-lg">
@@ -209,7 +230,7 @@
                     </div>
                 </div>
 
-                <!-- GAME: PAIRS -->
+                <!-- GAMES -->
                 <div x-show="currentTab === 'game-match'" x-transition x-cloak class="max-w-xl mx-auto">
                     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
                         <div class="grid grid-cols-2 gap-4 mt-2">
@@ -237,7 +258,6 @@
                     </div>
                 </div>
 
-                <!-- GAME: LETTERS -->
                 <div x-show="currentTab === 'game-letters'" x-transition x-cloak class="max-w-xl mx-auto">
                     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 text-center shadow-sm">
                         <template x-if="gameLetters.activeWord">
@@ -260,7 +280,6 @@
                     </div>
                 </div>
 
-                <!-- GAME: WRITE -->
                 <div x-show="currentTab === 'game-write'" x-transition x-cloak class="max-w-xl mx-auto">
                     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
                         <template x-if="gameWrite.activeWord">
@@ -281,7 +300,6 @@
                     </div>
                 </div>
 
-                <!-- GAME: QUIZ -->
                 <div x-show="currentTab === 'game-quiz'" x-transition x-cloak class="max-w-xl mx-auto">
                     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm">
                         <template x-if="gameQuiz.activeWord">
@@ -317,9 +335,13 @@
         </div>
     </template>
 
-    <!-- FIREBASE SDK (Сенің кілттерің енгізілген) -->
+    <!-- FIREBASE SDK (Auth + Firestore) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { 
+            getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, 
+            onAuthStateChanged, signOut, updateProfile 
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import { 
             getFirestore, collection, addDoc, updateDoc, deleteDoc, 
             doc, query, where, onSnapshot 
@@ -336,15 +358,33 @@
         };
 
         const fbApp = initializeApp(firebaseConfig);
+        const auth = getAuth(fbApp);
         const db = getFirestore(fbApp);
 
-        window.fbStore = {
+        window.fbService = {
+            onAuthChange(cb) {
+                return onAuthStateChanged(auth, cb);
+            },
+            async login(email, password) {
+                return await signInWithEmailAndPassword(auth, email, password);
+            },
+            async register(name, email, password) {
+                const cred = await createUserWithEmailAndPassword(auth, email, password);
+                if (name) await updateProfile(cred.user, { displayName: name });
+                return cred;
+            },
+            async logout() {
+                await signOut(auth);
+            },
             listenWords(email, callback) {
-                const q = query(collection(db, "words"), where("user_email", "==", email));
+                // Email бойынша іздейміз — телефонда да, ноутбукта да, OneBilim кеңейтімінде де бірдей!
+                const q = query(collection(db, "words"), where("user_email", "==", email.toLowerCase().trim()));
                 return onSnapshot(q, (snapshot) => {
                     const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
                     list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
                     callback(list);
+                }, (err) => {
+                    console.error("Firestore error:", err);
                 });
             },
             async addWord(data) { await addDoc(collection(db, "words"), data); },
@@ -356,11 +396,16 @@
     <script>
         const TRANSLATIONS = {
             kk: {
-                loginSubtitle: 'Сөздік қорыңды бұлтта сақтау үшін кір',
-                yourName: 'АТЫҢ',
+                loginTitle: 'Жүйеге кіру',
+                registerTitle: 'Тіркелу',
+                loginSubtitle: 'Барлық құрылғыда синхрондау үшін кіріңіз',
+                yourName: 'АТЫҢЫЗ',
                 namePlaceholder: 'Ерназар',
-                emailLabel: 'EMAIL (СИНХРОНДАУ КІЛТІ)',
+                passwordLabel: 'ҚҰПИЯ СӨЗ (КЕМІ 6 ТАҢБА)',
                 enterBtn: 'Кіру',
+                registerBtn: 'Тіркелу',
+                haveAccount: 'Аккаунтыңыз бар ма?',
+                noAccount: 'Аккаунт жоқ па?',
                 logout: 'Шығу',
                 navDict: 'Сөздік',
                 navLearned: 'Жатталған',
@@ -377,7 +422,7 @@
                 emptyQueue: 'Әзірге сөздер жоқ. Жаңа сөз қос!',
                 masteredArchive: 'Жатталған сөздер',
                 masteredBadge: 'Жатталды ✓',
-                emptyLearned: 'Мұрағат бос. Жатталған сөздерді осында өткізіңіз.',
+                emptyLearned: 'Мұрағат бос.',
                 addCloudTitle: 'Бұлттық сөздікке қосу',
                 engInputLabel: 'Ағылшынша сөз немесе тіркес',
                 customMeaningLabel: 'Өз мағынаң (Бос қалдырсаң авто-аударады)',
@@ -389,7 +434,7 @@
                 editMeaningLabel: 'Мағынасы (Қолмен түзет)',
                 contextLabel: 'Контекст',
                 ruleLabel: 'Ереже / Мағынасы',
-                markLearned: 'Жатталды деп белгілеу',
+                markLearned: 'Жатталды',
                 deleteBtn: 'Өшіру',
                 meaningCol: 'Мағынасы',
                 greatJob: '🎉 Тамаша!',
@@ -403,11 +448,16 @@
                 toastSaved: '🔥 Firebase-ке сақталды!'
             },
             ru: {
-                loginSubtitle: 'Войдите, чтобы сохранять слова в облаке',
+                loginTitle: 'Вход в аккаунт',
+                registerTitle: 'Регистрация',
+                loginSubtitle: 'Синхронизация слов между телефоном и ПК',
                 yourName: 'ВАШЕ ИМЯ',
                 namePlaceholder: 'Ерназар',
-                emailLabel: 'EMAIL (КЛЮЧ СИНХРОНИЗАЦИИ)',
+                passwordLabel: 'ПАРОЛЬ (МИН. 6 СИМВОЛОВ)',
                 enterBtn: 'Войти',
+                registerBtn: 'Создать аккаунт',
+                haveAccount: 'Уже есть аккаунт?',
+                noAccount: 'Нет аккаунта?',
                 logout: 'Выйти',
                 navDict: 'Словарь',
                 navLearned: 'Изучено',
@@ -424,7 +474,7 @@
                 emptyQueue: 'Слов пока нет. Добавьте первое слово!',
                 masteredArchive: 'Изученный архив',
                 masteredBadge: 'Выучено ✓',
-                emptyLearned: 'Архив пуст. Отмечайте выученные слова галочкой.',
+                emptyLearned: 'Архив пуст.',
                 addCloudTitle: 'Добавить в облачный словарь',
                 engInputLabel: 'Английское слово или фраза',
                 customMeaningLabel: 'Свой перевод (если пусто — автоперевод)',
@@ -436,7 +486,7 @@
                 editMeaningLabel: 'Значение (исправить вручную)',
                 contextLabel: 'Контекст',
                 ruleLabel: 'Правило / Пояснение',
-                markLearned: 'Отметить как изученное',
+                markLearned: 'Изучено',
                 deleteBtn: 'Удалить',
                 meaningCol: 'Перевод',
                 greatJob: '🎉 Отлично!',
@@ -450,11 +500,16 @@
                 toastSaved: '🔥 Сохранено в Firebase!'
             },
             en: {
-                loginSubtitle: 'Sign in to sync your vocabulary in the cloud',
+                loginTitle: 'Sign In',
+                registerTitle: 'Create Account',
+                loginSubtitle: 'Sync your vocabulary across phone and PC',
                 yourName: 'YOUR NAME',
                 namePlaceholder: 'Ernazar',
-                emailLabel: 'EMAIL (SYNC KEY)',
+                passwordLabel: 'PASSWORD (MIN 6 CHARS)',
                 enterBtn: 'Sign In',
+                registerBtn: 'Register',
+                haveAccount: 'Already have an account?',
+                noAccount: 'No account yet?',
                 logout: 'Logout',
                 navDict: 'Dictionary',
                 navLearned: 'Learned',
@@ -468,10 +523,10 @@
                 mobQuiz: 'Quiz',
                 activeQueue: 'Active Queue',
                 targetWords: 'Target words',
-                emptyQueue: 'No active words yet. Add some words to start!',
+                emptyQueue: 'No active words yet. Add some words!',
                 masteredArchive: 'Mastered Archive',
                 masteredBadge: 'Mastered ✓',
-                emptyLearned: 'Archive is empty. Mark learned words from your queue.',
+                emptyLearned: 'Archive is empty.',
                 addCloudTitle: 'Add to Cloud Vocabulary',
                 engInputLabel: 'English Word or Phrase',
                 customMeaningLabel: 'Custom Meaning (leave empty for auto-translate)',
@@ -483,7 +538,7 @@
                 editMeaningLabel: 'Meaning (Edit manually)',
                 contextLabel: 'Context',
                 ruleLabel: 'Rule / Note',
-                markLearned: 'Mark as Learned',
+                markLearned: 'Learned',
                 deleteBtn: 'Delete',
                 meaningCol: 'Meaning',
                 greatJob: '🎉 Great job!',
@@ -506,8 +561,11 @@
                 newWord: { english: '', customMeaning: '' },
                 editingWord: null,
                 isLoading: false,
+                authChecking: true,
                 isLoggedIn: false,
-                authForm: { name: '', email: '' },
+                isRegisterMode: false,
+                authError: '',
+                authForm: { name: '', email: '', password: '' },
                 userSession: null,
                 toast: { show: false, message: '' },
                 unsubscribe: null,
@@ -517,28 +575,36 @@
                 gameLetters: { activeWord: null, pool: [], constructed: [], success: false },
                 gameWrite: { activeWord: null, userAnswer: '', status: 'pending' },
 
-                t(key) {
-                    return TRANSLATIONS[this.lang]?.[key] || TRANSLATIONS['kk'][key] || key;
-                },
-
-                setLang(newLang) {
-                    this.lang = newLang;
-                    localStorage.setItem('lm_lang', newLang);
-                },
+                t(key) { return TRANSLATIONS[this.lang]?.[key] || TRANSLATIONS['kk'][key] || key; },
+                setLang(newLang) { this.lang = newLang; localStorage.setItem('lm_lang', newLang); },
 
                 initApp() {
-                    const saved = localStorage.getItem('lm_fb_user');
-                    if (saved) {
-                        this.userSession = JSON.parse(saved);
-                        this.isLoggedIn = true;
-                        setTimeout(() => this.subscribeWords(), 300);
-                    }
+                    // Ескі кэшті тазалау
+                    localStorage.removeItem('lm_fb_user');
+                    
+                    const waitFb = setInterval(() => {
+                        if (window.fbService) {
+                            clearInterval(waitFb);
+                            window.fbService.onAuthChange((user) => {
+                                this.authChecking = false;
+                                if (user) {
+                                    this.userSession = { uid: user.uid, email: user.email, name: user.displayName || user.email.split('@')[0] };
+                                    this.isLoggedIn = true;
+                                    this.subscribeWords();
+                                } else {
+                                    this.userSession = null;
+                                    this.isLoggedIn = false;
+                                    this.words = [];
+                                }
+                            });
+                        }
+                    }, 100);
                 },
 
                 subscribeWords() {
-                    if (!this.userSession || !window.fbStore) return;
+                    if (!this.userSession) return;
                     if (this.unsubscribe) this.unsubscribe();
-                    this.unsubscribe = window.fbStore.listenWords(this.userSession.email, (list) => {
+                    this.unsubscribe = window.fbService.listenWords(this.userSession.email, (list) => {
                         this.words = list;
                     });
                 },
@@ -548,28 +614,35 @@
                     setTimeout(() => { this.toast.show = false; }, 4000);
                 },
 
-                handleQuickLogin() {
-                    const user = { name: this.authForm.name.trim(), email: this.authForm.email.toLowerCase().trim() };
-                    this.userSession = user;
-                    localStorage.setItem('lm_fb_user', JSON.stringify(user));
-                    this.isLoggedIn = true;
-                    this.subscribeWords();
+                async handleAuthSubmit() {
+                    this.authError = '';
+                    this.isLoading = true;
+                    const email = this.authForm.email.trim();
+                    const pass = this.authForm.password;
+                    try {
+                        if (this.isRegisterMode) {
+                            await window.fbService.register(this.authForm.name.trim(), email, pass);
+                        } else {
+                            await window.fbService.login(email, pass);
+                        }
+                    } catch (err) {
+                        this.authError = err.message.replace('Firebase: ', '');
+                    }
+                    this.isLoading = false;
                 },
 
-                handleLogout() {
+                async handleLogout() {
                     if (this.unsubscribe) this.unsubscribe();
-                    localStorage.removeItem('lm_fb_user');
-                    this.isLoggedIn = false;
+                    await window.fbService.logout();
                 },
 
                 getActiveWords() { return this.words.filter(w => !w.learned); },
                 getLearnedWords() { return this.words.filter(w => w.learned); },
-
                 openEditModal(word) { this.editingWord = { ...word }; },
 
                 async updateWord() {
                     if (!this.editingWord) return;
-                    await window.fbStore.updateWord(this.editingWord.id, {
+                    await window.fbService.updateWord(this.editingWord.id, {
                         english: this.editingWord.english.trim(),
                         russian: this.editingWord.russian.trim(),
                         example: this.editingWord.example,
@@ -580,7 +653,7 @@
                 },
 
                 async toggleLearned(id, status) {
-                    await window.fbStore.updateWord(id, { learned: status });
+                    await window.fbService.updateWord(id, { learned: status });
                 },
 
                 async saveWord() {
@@ -598,24 +671,27 @@
                         }
                     } catch (e) { translated = translated || 'Error'; }
 
-                    await window.fbStore.addWord({
-                        user_email: this.userSession.email,
-                        english: cleanEnglish,
-                        russian: translated,
-                        example: `Can you use "${cleanEnglish}" in a sentence?`,
-                        rule: `${translated} (✏️)`,
-                        learned: false,
-                        createdAt: Date.now()
-                    });
-
-                    this.newWord.english = '';
-                    this.newWord.customMeaning = '';
-                    this.currentTab = 'dictionary';
+                    try {
+                        await window.fbService.addWord({
+                            user_email: this.userSession.email.toLowerCase().trim(),
+                            english: cleanEnglish,
+                            russian: translated,
+                            example: `Can you use "${cleanEnglish}" in a sentence?`,
+                            rule: `${translated} (✏️)`,
+                            learned: false,
+                            createdAt: Date.now()
+                        });
+                        this.newWord.english = '';
+                        this.newWord.customMeaning = '';
+                        this.currentTab = 'dictionary';
+                        this.triggerToast(this.t('toastSaved'));
+                    } catch (err) {
+                        alert("Firebase қатесі (Firestore Rules тексеріңіз): " + err.message);
+                    }
                     this.isLoading = false;
-                    this.triggerToast(this.t('toastSaved'));
                 },
 
-                async deleteWord(id) { await window.fbStore.deleteWord(id); },
+                async deleteWord(id) { await window.fbService.deleteWord(id); },
 
                 getHiddenExample(word) { return word ? word.example.replace(new RegExp(word.english, 'gi'), '___') : ''; },
 
